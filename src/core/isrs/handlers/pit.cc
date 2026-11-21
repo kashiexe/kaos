@@ -21,11 +21,6 @@
 */
 #include "include/pit.hh"
 
-extern "C" {
-    void serial_print(const char* str);
-    void serial_hex(uint64_t num);
-}
-
 using namespace kaos;
 using namespace kaos::drivers;
 
