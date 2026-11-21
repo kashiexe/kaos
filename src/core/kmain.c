@@ -65,6 +65,9 @@ void kmain() {
     idtr.base = (uint32_t)idt;
     setup_idt(idt, &idtr);
 
+    // initialize PIT
+    pit_init();
+
     // initialize PMM
     pmm_init();
 
@@ -108,13 +111,11 @@ void kmain() {
     }
 
     // move stars
-    unsigned int tick = 0;
-    const unsigned int frame = 5000000;
-    while(1) {
-        tick++;
+    uint32_t frame = 0;
 
-        // new direction every 3 frames
-        if(tick % (frame * 3) == 0) {
+    while(1) {
+        // new direction every 5 frames
+        if(frame % 5 == 0) {
             for(int i = 0; i < amt; i++) {
                 // move up or down (up if rand is even)
                 if(rand(10, cpuid_available) % 2 == 0) {
@@ -125,47 +126,48 @@ void kmain() {
             }
         }
 
-        // 1 frame every 10 million ticks
-        if(tick % frame == 0) {
-            for(int i = 0; i < amt; i++) {
-                // erase the star
-                for(int y = 0; y < stars[i].size; y++) {
-                    for(int x = 0; x < stars[i].size; x++) {
-                        if(stars[i].x + x < vesa_info->width && stars[i].y + y < vesa_info->height) {
-                            const int index = (stars[i].y + y) * (vesa_info->pitch / 4) + (stars[i].x + x);
-                            screen[index] = 0x000000;
-                        }
+        // every 3 frames, move the stars
+        for(int i = 0; i < amt; i++) {
+            // erase the star
+            for(int y = 0; y < stars[i].size; y++) {
+                for(int x = 0; x < stars[i].size; x++) {
+                    if(stars[i].x + x < vesa_info->width && stars[i].y + y < vesa_info->height) {
+                        const int index = (stars[i].y + y) * (vesa_info->pitch / 4) + (stars[i].x + x);
+                        screen[index] = 0x000000;
                     }
                 }
+            }
 
-                // update position based on direction
-                if(stars[i].going_up) {
-                    if(stars[i].y > 0) stars[i].y--;
-                    else {
-                        stars[i].going_up = false;
-                        if(stars[i].y < vesa_info->height - 1) stars[i].y++;
-                    }
-                } else {
+            // update position based on direction
+            if(stars[i].going_up) {
+                if(stars[i].y > 0) stars[i].y--;
+                else {
+                    stars[i].going_up = false;
                     if(stars[i].y < vesa_info->height - 1) stars[i].y++;
-                    else {
-                        stars[i].going_up = true;
-                        if(stars[i].y > 0) stars[i].y--;
-                    }
                 }
+            } else {
+                if(stars[i].y < vesa_info->height - 1) stars[i].y++;
+                else {
+                    stars[i].going_up = true;
+                    if(stars[i].y > 0) stars[i].y--;
+                }
+            }
 
-                // redraw
-                const int new_rand_opacity = rand(255, cpuid_available) + 1;
+            // redraw
+            const int new_rand_opacity = rand(255, cpuid_available) + 1;
 
-                for(int y = 0; y < stars[i].size; y++) {
-                    for(int x = 0; x < stars[i].size; x++) {
-                        if(stars[i].x + x < vesa_info->width && stars[i].y + y < vesa_info->height) {
-                            const int index = (stars[i].y + y) * (vesa_info->pitch / 4) + (stars[i].x + x);
-                            int color = new_rand_opacity << 24 | 0xFFFFFF;
-                            screen[index] = color;
-                        }
+            for(int y = 0; y < stars[i].size; y++) {
+                for(int x = 0; x < stars[i].size; x++) {
+                    if(stars[i].x + x < vesa_info->width && stars[i].y + y < vesa_info->height) {
+                        const int index = (stars[i].y + y) * (vesa_info->pitch / 4) + (stars[i].x + x);
+                        int color = new_rand_opacity << 24 | 0xFFFFFF;
+                        screen[index] = color;
                     }
                 }
             }
         }
+
+        frame++;
+        sleep_ms(1000/20); // 20 fps
     };
 }

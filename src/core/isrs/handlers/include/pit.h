@@ -27,7 +27,7 @@
 // global variables for (or about) the PIT
 
 #define PIT_HZ 1193182  // the PIT's clock frequency
-#define PIT_FREQ 100    // KAOS's default frequency for the PIT (in hz, default is 100hz)
+#define PIT_FREQ 250    // KAOS's default frequency for the PIT (in hz, default is 100hz)
 #define PIT_CMD 0x43
 #define PIT_CH0 0x40
 #define PIT_CH1 0x41 // not used
@@ -36,10 +36,12 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+    void pit_handler();
     unsigned char pit_make_cmd(uint8_t channel, uint8_t rw_access, uint8_t mode, uint8_t bcd);
     void pit_init();
     void pit_set_frequency(uint32_t freq);
     uint32_t pit_get_frequency();
+    uint64_t pit_get_uptime();
 #ifdef __cplusplus
 }
 #endif

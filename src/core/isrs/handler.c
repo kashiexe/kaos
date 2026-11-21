@@ -23,6 +23,7 @@
 #include "../include/boot_info.h"
 #include "../include/idt.h"
 #include "../include/pic.h"
+#include "../isrs/handlers/include/pit.h"
 
 extern void outb(uint16_t port, uint8_t value);
 
@@ -63,7 +64,7 @@ void isr_handler(interrupt_frame_t* frame) {
         default: {
             // pit
             if(vector == 0x20) {
-                
+                pit_handler();
             }
 
             // kb

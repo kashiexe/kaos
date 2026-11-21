@@ -23,6 +23,7 @@
 #define PIT_HH
 
 #include "pit.h"
+#include "../../../../utils/math.h"
 
 namespace kaos {
     namespace drivers {
@@ -38,6 +39,8 @@ namespace kaos {
             void init();
             void set_frequency(uint32_t freq = PIT_FREQ);
             uint32_t get_frequency();
+            uint64_t get_uptime();
+            uint64_t get_ticks();
         }
     }
 }

@@ -28,5 +28,7 @@
 #include "../../mm/include/pmm.h"
 #include "../../mm/include/vmm.h"
 #include "../../mm/include/kheap.h"
+#include "../isrs/handlers/include/pit.h"
+#include "../../drivers/chrono/include/chrono.h"
 
 #endif

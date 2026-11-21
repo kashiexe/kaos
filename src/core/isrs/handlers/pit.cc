@@ -21,12 +21,20 @@
 */
 #include "include/pit.hh"
 
+extern "C" {
+    void serial_print(const char* str);
+    void serial_hex(uint64_t num);
+}
+
 using namespace kaos;
 using namespace kaos::drivers;
 
 // from wrappers.s
 extern "C" void outb(uint16_t port, uint8_t value);
 extern "C" uint8_t inb(uint16_t port);
+
+// tick counter
+static volatile uint64_t pit_ticks = 0;
 
 /**
  * helper function to make a command byte for the PIT
@@ -46,6 +54,8 @@ unsigned char pit::make_cmd(uint8_t channel, uint8_t rw_access, uint8_t mode, ui
 void pit::init() {
     set_frequency(PIT_FREQ);
 }
+
+static uint16_t proper_divisor = 0;
 
 /**
  * programs the PIT to a specific frequency
@@ -71,6 +81,8 @@ void pit::set_frequency(uint32_t freq) {
     // write the divisor to the PIT channel 0 data port
     outb(PIT_CH0, proper_div & 0xFF);           // low byte
     outb(PIT_CH0, (proper_div >> 8) & 0xFF);    // high byte
+
+    proper_divisor = proper_div;
 }
 
 /**
@@ -80,29 +92,64 @@ void pit::set_frequency(uint32_t freq) {
  * @returns the actual frequency of the PIT
  */
 uint32_t pit::get_frequency() {
-    // read the current divisor from the PIT channel 0 data port
-    outb(PIT_CMD, make_cmd(0b00, 0b00, 0b000, 0b0)); // latch command
+    return proper_divisor;
+}
 
-    // get low and high bytes of the divisor
-    uint8_t low = inb(PIT_CH0);     // low byte
-    uint8_t high = inb(PIT_CH0);    // high byte
+/**
+ * returns the number of ticks since the PIT was initialized
+ * @note you should use this function instead of accessing `pit_ticks` directly because this prevents any torn reads.
+ * @note a torn read can happen if an interrupt occurs in the middle of reading `pit_ticks`
+ * @note `pit_ticks` is a `uint64_t`, and the problem is that KAOS is 32-bit, so it takes 2 reads, which can cause the torn read
+ * @returns the number of ticks as a `uint64_t`
+ */
+uint64_t pit::get_ticks() {
+    uint64_t ticks;
+    uint32_t flags;
 
-    // build the divisor
-    uint16_t div = (high << 8) | low;
+    // save EFLAGS and disable interrupts
+    __asm__ volatile(
+        "pushf\n\t"
+        "pop %0\n\t"
+        "cli"
+        : "=r"(flags)
+        :
+        : "memory"
+    );
 
-    // return 0 if the div is 0 (no division by 0)
-    if(div == 0) return 0;
+    ticks = pit_ticks;
 
-    // return the actual frequency of the PIT
-    return PIT_HZ / div;
+    // restore EFLAGS and re-enable interrupts if they were enabled
+    __asm__ volatile(
+        "push %0\n\t"
+        "popf"
+        :
+        : "r"(flags)
+        : "memory"
+    );
+
+    return ticks;
+}
+
+/**
+ * returns the uptime of the system in milliseconds
+ */
+uint64_t pit::get_uptime() {
+    return umath_div64(get_ticks() * 1000, get_frequency());
 }
 
 // C wrapper functions for the PIT
 extern "C" {
+    /**
+     * the actual PIT interrupt handler
+     */
+    void pit_handler() {
+        ++pit_ticks;
+    }
     void pit_init() { pit::init(); }
     void pit_set_frequency(uint32_t freq) { pit::set_frequency(freq); }
     uint32_t pit_get_frequency() { return pit::get_frequency(); }
     unsigned char pit_make_cmd(uint8_t channel, uint8_t rw_access, uint8_t mode, uint8_t bcd) {
         return pit::make_cmd(channel, rw_access, mode, bcd);
     }
+    uint64_t pit_get_uptime() { return pit::get_uptime(); }
 }
