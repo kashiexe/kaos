@@ -24,6 +24,8 @@
 
 #include<stdint.h>
 
+#include "vmm.h"
+
 #define KHEAP_START 0xC0000000
 
 #ifdef __cplusplus
@@ -36,7 +38,7 @@ extern "C" {
         bool free;                  // whether this block is free
     } kheap_block_t;
 
-    void kheap_init();
+    void kheap_init(address_space_t* as);
     void* kmalloc(uint32_t size);
     void kfree(void* ptr);
     void* kheap_grow(uint32_t size);

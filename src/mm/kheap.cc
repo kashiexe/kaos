@@ -29,15 +29,17 @@ static kheap_block_t* heap_head = nullptr;
 static kheap_block_t* heap_tail = nullptr;
 static uint32_t heap_size = 0x4000000; // 64 MB for now
 static uint32_t heap_end = KHEAP_START + heap_size;
+static address_space_t* kernel_as = nullptr;
 
 /**
  * initializes the kernel heap, allocating a page and setting up the initial free block at 0xC0000000
  * (64MB reserved for the kernel heap)
  */
-void core::heap::init() {
+void core::heap::init(address_space_t* as) {
     // allocate a page for the heap
     auto page = reinterpret_cast<uint32_t>(pmm::alloc_page());
-    vmm::map(KHEAP_START, page, PTE_P | PTE_W);
+    vmm::map(KHEAP_START, page, PTE_P | PTE_W, as);
+    kernel_as = as;
 
     // create free block to cover this page
     auto* initial = (kheap_block_t*)KHEAP_START;
@@ -46,8 +48,9 @@ void core::heap::init() {
     initial->prev = nullptr;
     initial->free = true;
 
-    // set heap head to this block
+    // set heap head and tail to this block
     heap_head = initial;
+    heap_tail = initial;
 }
 
 /**
@@ -146,7 +149,7 @@ void* core::heap::grow(uint32_t size) {
     uint32_t start = heap_end;
     for(uint32_t i = 0; i < pages_needed; i++) {
         uint32_t page = reinterpret_cast<uint32_t>(pmm::alloc_page());
-        vmm::map(start + (i * PAGE_SIZE), page, PTE_P | PTE_W);
+        vmm::map(start + (i * PAGE_SIZE), page, PTE_P | PTE_W, kernel_as);
     }
 
     // create a new free block for the new pages
@@ -182,7 +185,7 @@ void* core::heap::grow(uint32_t size) {
 
 // C interface
 extern "C" {
-    void kheap_init() { core::heap::init(); }
+    void kheap_init(address_space_t* as) { core::heap::init(as); }
     void* kmalloc(uint32_t size) { return core::heap::kmalloc(size); }
     void kfree(void* ptr) { core::heap::kfree(ptr); }
     void* kheap_grow(uint32_t size) { return core::heap::grow(size); }

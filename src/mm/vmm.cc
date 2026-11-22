@@ -26,15 +26,16 @@ using namespace kaos;
 
 /**
  * initializes the VMM
+ * @return the address of the kernel's page directory
  */
-void vmm::init() {
+uint32_t vmm::init() {
     // create the kernel's page directory
     uint32_t kpd = (uint32_t)(pmm::alloc_page());
 
     if(!kpd) {
         // no free pages available
         __asm__ volatile("hlt");
-        return;
+        return 0;
     }
 
     // zero it
@@ -45,6 +46,8 @@ void vmm::init() {
 
     // identity map the first 4MB of memory
     identity_map(0x00000000, 0x00400000, P | W);
+
+    return kpd;
 }
 
 /**
@@ -84,22 +87,29 @@ void vmm::identity_map(uint32_t start, uint32_t end, uint32_t flags) {
  * @param vaddr the virtual address
  * @param paddr the physical address
  * @param flags the flags to set for the PTE
+ * @param as the address space to map the virtual address in
  */
-void vmm::map(uint32_t vaddr, uint32_t paddr, uint32_t flags) {
+void vmm::map(uint32_t vaddr, uint32_t paddr, uint32_t flags, address_space_t* as) {
     // extract pd and pt indices
     uint32_t pd_index = (vaddr >> 22) & 0x3FF; // first 10 bits
     uint32_t pt_index = (vaddr >> 12) & 0x3FF; // middle 10 bits
 
     // get the page directory and check if pde[pd_index] is present
-    auto* physical_pd = get_page_directory();
+    auto* physical_pd = as->page_directory;
 
     if(!(physical_pd[pd_index] & P)) {
         // allocate a new page table
         auto* pt = pmm::alloc_page();
         pmm::memset(pt, 0, PAGE_SIZE);
 
+        uint32_t pde_flags = P | W; // present and writable
+
+        if(flags & PTE_U) {
+            pde_flags |= U; // user accessible
+        }
+
         // set the page directory entry with the new page table
-        physical_pd[pd_index] = (uint32_t)pt | P | W; // present and writable
+        physical_pd[pd_index] = (uint32_t)pt | pde_flags; // present and writable
     }
 
     // get page table
@@ -107,7 +117,7 @@ void vmm::map(uint32_t vaddr, uint32_t paddr, uint32_t flags) {
     pt[pt_index] = (paddr & 0xFFFFF000) | flags; // set the page table entry
 
     // invalidate the TLB for this virtual address
-    flush_tlb(vaddr);
+    flush_tlb(vaddr, as);
 }
 
 /**
@@ -115,32 +125,34 @@ void vmm::map(uint32_t vaddr, uint32_t paddr, uint32_t flags) {
  * @param vaddr the virtual address
  * @param paddr the physical address
  * @param flags the flags to set for the PDE
+ * @param as the address space to map the virtual address in
  * @note vaddr and paddr MUST be aligned to 4MB
  */
-void vmm::map4m(uint32_t vaddr, uint32_t paddr, uint32_t flags) {
+void vmm::map4m(uint32_t vaddr, uint32_t paddr, uint32_t flags, address_space_t* as) {
     // extract pd index
     uint32_t pd_index = (vaddr >> 22) & 0x3FF; // first 10 bits
-    auto* physical_pd = get_page_directory();
+    auto* physical_pd = as->page_directory;
 
     // paddr must be aligned to 4MB
     physical_pd[pd_index] = (paddr & 0xFFC00000) | flags | PS; // set the page directory entry with 4MB page size
-    flush_tlb(vaddr);
+    flush_tlb(vaddr, as);
 }
 
 /**
  * unmaps a virtual address
  * basically removes the mapping from the page table and invalidates the TLB for that address
  * @param vaddr the virtual address to unmap
+ * @param as the address space to unmap the virtual address in
  * @note this does not free the physical page, it just removes the mapping
  * @note if your goal is to free the physical page as well, `pmm::free_page(vaddr)` should be called after this function
  */
-void vmm::unmap(uint32_t vaddr) {
+void vmm::unmap(uint32_t vaddr, address_space_t* as) {
     // extract pd and pt indices
     uint32_t pd_index = (vaddr >> 22) & 0x3FF; // first 10 bits
     uint32_t pt_index = (vaddr >> 12) & 0x3FF; // middle 10 bits
 
     // get the page directory and check if pde[pd_index] is present
-    auto* physical_pd = get_page_directory();
+    auto* physical_pd = as->page_directory;
 
     if(!(physical_pd[pd_index] & P)) return; // page table not present, nothing to unmap
 
@@ -149,7 +161,7 @@ void vmm::unmap(uint32_t vaddr) {
     pt[pt_index] = 0; // clear the page table entry
 
     // invalidate the TLB for this virtual address
-    flush_tlb(vaddr);
+    flush_tlb(vaddr, as);
 }
 
 /* --- UTILITIES --- */
@@ -157,13 +169,13 @@ void vmm::unmap(uint32_t vaddr) {
 /**
  * gets the physical address corresponding to a virtual address
  */
-uint32_t vmm::get_paddr(uint32_t vaddr) {
+uint32_t vmm::get_paddr(uint32_t vaddr, address_space_t* as) {
     // extract pd and pt indices
     uint32_t pd_index = (vaddr >> 22) & 0x3FF; // first 10 bits
     uint32_t pt_index = (vaddr >> 12) & 0x3FF; // middle 10 bits
 
     // get the page directory and check if pde[pd_index] is present
-    auto* physical_pd = get_page_directory();
+    auto* physical_pd = as ? as->page_directory : get_page_directory();
 
     if(!(physical_pd[pd_index] & P)) return 0; // page table not present
 
@@ -177,7 +189,7 @@ uint32_t vmm::get_paddr(uint32_t vaddr) {
 /**
  * assembly wrapper over invlpg to invalidate the TLB for a specific virtual address
  */
-void vmm::flush_tlb(uint32_t vaddr) {
+void vmm::flush_tlb(uint32_t vaddr, address_space_t* as) {
     __asm__ volatile("invlpg (%0)" ::"r"(vaddr) : "memory");
 }
 
@@ -209,19 +221,30 @@ void vmm::enable_paging() {
     __asm__ volatile("mov %0, %%cr0" :: "r"(cr0));
 }
 
+/**
+ * utility to switch to a different address space (for processes)
+ */
+void vmm::switch_as(address_space_t* as) {
+    if(!as || !as->page_directory) return; // invalid address space
+
+    // set the page directory to the new address space
+    set_page_directory(reinterpret_cast<uint32_t>(as->page_directory));
+}
+
 // C wrappers of the C++ functions
 extern "C" {
     // main methods
-    void vmm_init() { vmm::init(); }
+    uint32_t vmm_init() { return vmm::init(); }
     void vmm_identity_map(uint32_t start, uint32_t end, uint32_t flags) { vmm::identity_map(start, end, flags); }
-    void vmm_map(uint32_t vaddr, uint32_t paddr, uint32_t flags) { vmm::map(vaddr, paddr, flags); }
-    void vmm_map4m(uint32_t vaddr, uint32_t paddr, uint32_t flags) { vmm::map4m(vaddr, paddr, flags); }
-    void vmm_unmap(uint32_t vaddr) { vmm::unmap(vaddr); }
+    void vmm_map(uint32_t vaddr, uint32_t paddr, uint32_t flags, address_space_t* as) { vmm::map(vaddr, paddr, flags, as); }
+    void vmm_map4m(uint32_t vaddr, uint32_t paddr, uint32_t flags, address_space_t* as) { vmm::map4m(vaddr, paddr, flags, as); }
+    void vmm_unmap(uint32_t vaddr, address_space_t* as) { vmm::unmap(vaddr, as); }
 
     // utilities
-    uint32_t vmm_get_paddr(uint32_t vaddr) { return vmm::get_paddr(vaddr); }
+    uint32_t vmm_get_paddr(uint32_t vaddr, address_space_t* as) { return vmm::get_paddr(vaddr, as); }
     uint32_t* vmm_get_page_directory() { return vmm::get_page_directory(); }
     void vmm_set_page_directory(uint32_t pd) { vmm::set_page_directory(pd); }
     void vmm_enable_paging() { vmm::enable_paging(); }
-    void vmm_flush_tlb(uint32_t vaddr) { vmm::flush_tlb(vaddr); }
+    void vmm_flush_tlb(uint32_t vaddr, address_space_t* as) { vmm::flush_tlb(vaddr, as); }
+    void vmm_switch_as(address_space_t* as) { vmm::switch_as(as); }
 }

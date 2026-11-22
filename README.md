@@ -9,7 +9,7 @@ Since KAOS is still in an early alpha phase, there are lots of things on the tod
 - [x] Early Initialization
 - [x] IDT setup (including PIC remapping)
 - [x] Memory Management (PMM,VMM,Kernel Heap) 
-- [ ] Chrono driver (clock)
+- [x] Chrono driver (clock)
 - [ ] Video driver (efficient management of the LFB)
 - [ ] Input driver (keyboard, mouse, other devices like that)
 - [ ] Scheduler

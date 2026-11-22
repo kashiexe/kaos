@@ -34,18 +34,19 @@
 namespace kaos {
     namespace vmm {
         // methods
-        void init();
+        uint32_t init();
         void identity_map(uint32_t start, uint32_t end, uint32_t flags);
-        void map(uint32_t vaddr, uint32_t paddr, uint32_t flags);
-        void map4m(uint32_t vaddr, uint32_t paddr, uint32_t flags);
-        void unmap(uint32_t vaddr);
+        void map(uint32_t vaddr, uint32_t paddr, uint32_t flags, address_space_t*);
+        void map4m(uint32_t vaddr, uint32_t paddr, uint32_t flags, address_space_t*);
+        void unmap(uint32_t vaddr, address_space_t* as);
 
         // utilities
-        uint32_t get_paddr(uint32_t vaddr);
+        uint32_t get_paddr(uint32_t vaddr, address_space_t*);
         uint32_t* get_page_directory();
         void set_page_directory(uint32_t pd);
         void enable_paging();
-        void flush_tlb(uint32_t vaddr);
+        void flush_tlb(uint32_t vaddr, address_space_t*);
+        void switch_as(address_space_t* as);
     }
 }
 

@@ -41,7 +41,7 @@ typedef struct star {
 /**
  * fixed lifetime issues with IDT, GDT, ... by making them static
  */
-static tss_entry_t tss = {};
+static tss_entry_t tss = {.ss0=0x10, .esp0=0x90000, .iomap_base=0x0};
 static uint64_t gdt[6];
 static uint64_t idt[256];
 static idtr_t idtr;
@@ -72,13 +72,17 @@ void kmain() {
     pmm_init();
 
     // initialize VMM
-    vmm_init();
-    vmm_identity_map((uint32_t)screen, (uint32_t)screen + vesa_info->pitch * vesa_info->height, P | W | PCD | PS);
-    vmm_flush_tlb((uint32_t)screen);
+    uint32_t kpd = vmm_init();
+    address_space_t kernel_as = { .page_directory = (uint32_t*)(kpd) };
+    vmm_identity_map((uint32_t)screen, (uint32_t)screen + vesa_info->pitch * vesa_info->height, P | W | PCD);
+    vmm_flush_tlb((uint32_t)screen, &kernel_as);
     vmm_enable_paging();
 
     // initialize kernel heap
-    kheap_init();
+    kheap_init(&kernel_as);
+
+    // enable interrupts
+    __asm__ volatile("sti");
 
     // all stars on the screen
     const int amt = 70;
@@ -112,6 +116,7 @@ void kmain() {
 
     // move stars
     uint32_t frame = 0;
+    uint8_t fps = 20;
 
     while(1) {
         // new direction every 5 frames
@@ -168,6 +173,6 @@ void kmain() {
         }
 
         frame++;
-        sleep_ms(1000/20); // 20 fps
+        sleep_ms(1000/fps);
     };
 }

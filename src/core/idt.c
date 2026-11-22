@@ -149,7 +149,4 @@ void setup_idt(uint64_t* idt, idtr_t* idtr) {
 
     // load it
     __asm__ volatile("lidt %0" : : "m" (*idtr));
-
-    // enable interrupts
-    __asm__ volatile("sti");
 }

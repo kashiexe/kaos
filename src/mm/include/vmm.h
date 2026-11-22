@@ -51,19 +51,25 @@ extern "C" {
         PTE_G = 0x100       // global
     } pte_flags_t;
 
+    // support multiple address spaces (for processes)
+    typedef struct address_space {
+        uint32_t* page_directory;
+    } address_space_t;
+
     // methods
-    void vmm_init();
+    uint32_t vmm_init();
     void vmm_identity_map(uint32_t start, uint32_t end, uint32_t flags);
-    void vmm_map(uint32_t vaddr, uint32_t paddr, uint32_t flags);
-    void vmm_map4m(uint32_t vaddr, uint32_t paddr, uint32_t flags);
-    void vmm_unmap(uint32_t vaddr);
+    void vmm_map(uint32_t vaddr, uint32_t paddr, uint32_t flags, address_space_t* as);
+    void vmm_map4m(uint32_t vaddr, uint32_t paddr, uint32_t flags, address_space_t* as);
+    void vmm_unmap(uint32_t vaddr, address_space_t* as);
 
     // utilities
-    uint32_t vmm_get_paddr(uint32_t vaddr);
+    uint32_t vmm_get_paddr(uint32_t vaddr, address_space_t* as);
     uint32_t* vmm_get_page_directory();
     void vmm_set_page_directory(uint32_t pd);
     void vmm_enable_paging();
-    void vmm_flush_tlb(uint32_t vaddr);
+    void vmm_flush_tlb(uint32_t vaddr, address_space_t* as);
+    void vmm_switch_as(address_space_t* as);
 #ifdef __cplusplus
 }
 #endif

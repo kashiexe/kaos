@@ -35,7 +35,7 @@ namespace kaos {
     namespace core {
         // core::heap != user::heap [core::heap is for kernel]
         namespace heap {
-            void init();
+            void init(address_space_t* as);
             void* kmalloc(uint32_t size);
             void kfree(void* ptr);
             void* grow(uint32_t size);

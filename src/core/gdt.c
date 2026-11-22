@@ -94,4 +94,7 @@ void setup_gdt(uint64_t* gdt, tss_entry_t* tss) {
 
     // load gdtr
     __asm__ volatile("lgdt (%0)\n" : : "r"(&gdtr));
+    
+    // load the TSS (0x28)
+    __asm__ volatile("ltr %%ax" : : "a"(0x28));
 }
