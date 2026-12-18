@@ -25,6 +25,37 @@
 using namespace kaos;
 
 /**
+ * utility to create a new address space
+ * @return a pointer to the new address space structure, or nullptr if allocation failed
+ */
+address_space_t* vmm::create_address_space() {
+    // allocate a new page directory
+    auto* pd = pmm::alloc_page();
+    if(!pd) return nullptr; // no free pages available
+
+    // zero it
+    pmm::memset(pd, 0, PAGE_SIZE);
+
+    // create the address space structure
+    //auto* as = new address_space_t();
+    //as->page_directory = reinterpret_cast<uint32_t*>(pd);
+
+    //return as;
+    return 0;
+}
+
+/**
+ * utility to destroy an address space and free its resources
+ * @param as the address space to destroy
+ */
+void vmm::destroy_address_space(address_space_t* as) {
+    if(!as) return;
+
+    // free the page directory
+    pmm::free_page(reinterpret_cast<void*>(as->page_directory));
+}
+
+/**
  * initializes the VMM
  * @return the address of the kernel's page directory
  */
@@ -241,6 +272,8 @@ extern "C" {
     void vmm_unmap(uint32_t vaddr, address_space_t* as) { vmm::unmap(vaddr, as); }
 
     // utilities
+    address_space_t* vmm_create_address_space() { return vmm::create_address_space(); }
+    void vmm_destroy_address_space(address_space_t* as) { vmm::destroy_address_space(as); }
     uint32_t vmm_get_paddr(uint32_t vaddr, address_space_t* as) { return vmm::get_paddr(vaddr, as); }
     uint32_t* vmm_get_page_directory() { return vmm::get_page_directory(); }
     void vmm_set_page_directory(uint32_t pd) { vmm::set_page_directory(pd); }

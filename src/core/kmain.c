@@ -41,7 +41,7 @@ typedef struct star {
 /**
  * fixed lifetime issues with IDT, GDT, ... by making them static
  */
-static tss_entry_t tss = {.ss0=0x10, .esp0=0x90000, .iomap_base=0x0};
+static tss_entry_t tss = {.ss0=0x10, .esp0=0x90000, .iomap_base=sizeof(tss_entry_t)};
 static uint64_t gdt[6];
 static uint64_t idt[256];
 static idtr_t idtr;

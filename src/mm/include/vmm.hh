@@ -34,6 +34,8 @@
 namespace kaos {
     namespace vmm {
         // methods
+        address_space_t* create_address_space();
+        void destroy_address_space(address_space_t* as);
         uint32_t init();
         void identity_map(uint32_t start, uint32_t end, uint32_t flags);
         void map(uint32_t vaddr, uint32_t paddr, uint32_t flags, address_space_t*);

@@ -64,6 +64,8 @@ extern "C" {
     void vmm_unmap(uint32_t vaddr, address_space_t* as);
 
     // utilities
+    address_space_t* vmm_create_address_space();
+    void vmm_destroy_address_space(address_space_t* as);
     uint32_t vmm_get_paddr(uint32_t vaddr, address_space_t* as);
     uint32_t* vmm_get_page_directory();
     void vmm_set_page_directory(uint32_t pd);
