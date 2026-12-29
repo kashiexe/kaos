@@ -17,7 +17,7 @@
 #define VIDEO_HH
 
 // std includes
-#include<cstddef>
+#include<stddef.h>
 
 // local includes
 #include "video.h"
