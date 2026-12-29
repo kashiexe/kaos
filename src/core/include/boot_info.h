@@ -25,6 +25,7 @@ typedef struct vesa_info {
     uint16_t pitch;
     uint16_t width;
     uint16_t height;
+    uint8_t bpp;
     uint32_t addr;
 } __attribute__((packed)) vesa_info_t;
 

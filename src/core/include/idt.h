@@ -108,7 +108,15 @@ typedef struct interrupt_frame {
     uint32_t eflags;
 } interrupt_frame_t;
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 uint64_t create_idt_entry(uint32_t offset, uint16_t selector, uint8_t type);
 void setup_idt(uint64_t* idt, idtr_t* idtr);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

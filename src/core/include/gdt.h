@@ -74,6 +74,14 @@ struct gdt_descriptor {
     uint32_t base;
 } __attribute__((packed));
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 void setup_gdt(uint64_t* gdt, tss_entry_t* tss);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

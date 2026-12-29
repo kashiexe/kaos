@@ -30,6 +30,14 @@
 // other variables
 #define pic_eoi 0x20
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 void remap_pic();
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

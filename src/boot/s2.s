@@ -368,9 +368,13 @@ lfb_init:
     mov ax, [0x7200 + 20]
     mov [VESA_INFO_o + 4], ax
 
+    ; save bpp
+    mov al, [0x7200 + 25]
+    mov [VESA_INFO_o + 6], al
+
     ; save addr
     mov eax, [0x7200 + 40]
-    mov [VESA_INFO_o + 6], eax
+    mov [VESA_INFO_o + 7], eax
 
     ; set vbe mode
     mov ax, 0x4F02

@@ -26,10 +26,18 @@
 
 #define SERIAL_PORT 0x3F8 // COM1
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 void serial_init();
 int is_transmit_empty();
 void serial_write(char a);
 void serial_print(const char* str);
 void serial_hex(uint32_t num);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
